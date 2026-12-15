@@ -1,0 +1,70 @@
+name: Deploy MVPlayer website
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Build static site
+        run: |
+          python3 - <<'PY'
+          import pathlib, re, urllib.request
+          URL = 'https://4kjch59a1jkev.doubao.link/app/app_17m0vemj1yc'
+          BASE = URL + '/'
+          req = urllib.request.Request(URL, headers={'User-Agent': 'Mozilla/5.0'})
+          html = urllib.request.urlopen(req, timeout=90).read().decode('utf-8', 'ignore')
+          m = re.search(r'<meta[^>]+charset', html, re.I)
+          if m:
+              html = html[m.start():]
+          html = re.sub(r'<base[^>]*>', '', html, flags=re.I)
+          html = re.sub(r'\sdata-inspector-id="[^"]*"', '', html)
+          html = html.replace('/app/app_17m0vemj1yc/', BASE)
+          html = re.sub(r'(src|href)="assets/', r'\1="' + BASE + 'assets/', html)
+          if '<html' not in html[:500].lower():
+              html = '<!DOCTYPE html>\n<html lang="zh-CN">\n<head>' + html
+          if '</head>' not in html.lower():
+              if '<body' in html.lower():
+                  html = re.sub(r'<body', '</head><body', html, count=1, flags=re.I)
+              else:
+                  html += '</head><body>'
+          if '</body>' not in html.lower():
+              html += '</body>'
+          if '</html>' not in html.lower():
+              html += '</html>'
+          out = pathlib.Path('_site')
+          out.mkdir(exist_ok=True)
+          (out / 'index.html').write_text(html, encoding='utf-8')
+          (out / 'CNAME').write_text('mvplayer.js.org\n', encoding='utf-8')
+          print('index bytes:', len(html.encode('utf-8')))
+          PY
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
