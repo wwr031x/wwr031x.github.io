@@ -49,7 +49,6 @@ jobs:
           out = pathlib.Path('_site')
           out.mkdir(exist_ok=True)
           (out / 'index.html').write_text(html, encoding='utf-8')
-          (out / 'CNAME').write_text('mvplayer.js.org\n', encoding='utf-8')
           print('index bytes:', len(html.encode('utf-8')))
           PY
       - name: Configure Pages
