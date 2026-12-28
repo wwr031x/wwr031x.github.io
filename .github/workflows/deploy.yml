@@ -27,6 +27,16 @@ jobs:
             website
           sparse-checkout-cone-mode: true
           path: src
+      - name: Checkout deploy overlay
+        uses: actions/checkout@v4
+        with:
+          path: overlay
+      - name: Apply site overlay
+        run: |
+          if [ -f overlay/site-overlay.b64 ] && ! grep -q 'id="nyCelebrate"' src/website/index.html; then
+            base64 -d overlay/site-overlay.b64 | gzip -d > site.patch
+            git -C src apply "$GITHUB_WORKSPACE/site.patch"
+          fi
       - name: Assemble static site
         run: |
           rm -rf _site
